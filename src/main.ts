@@ -57,6 +57,11 @@ containerfileParser.add_argument("-d", "--image-digest", {
   nargs: "?",
 });
 
+containerfileParser.add_argument("-i", "--base-image-inspect", {
+  help: "the `skopeo inspect` output for the base image",
+  nargs: "?",
+});
+
 const args = parser.parse_args();
 
 switch (args.subcommand) {

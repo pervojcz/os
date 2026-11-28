@@ -20,6 +20,7 @@ export async function generateContainerfile(args: {
   image_registry?: string;
   image_digest?: string;
   nvidia?: boolean;
+  base_image_inspect?: string;
 }) {
   const variant = variants.get(args.variant);
   if (!variant) {
@@ -29,7 +30,10 @@ export async function generateContainerfile(args: {
 
   const outputLabels = generateLabels(variant);
 
-  const baseImageInspect = await inspectImage(variant.baseImage);
+  const baseImageInspect = await inspectImage(
+    variant.baseImage,
+    args.base_image_inspect,
+  );
   await assertBootableImage(baseImageInspect);
   const versions = await getImageVersions(baseImageInspect);
 
