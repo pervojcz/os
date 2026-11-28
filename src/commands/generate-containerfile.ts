@@ -1,10 +1,10 @@
 import type { VariantConfig } from "~/define-variant";
+import { generateLabels } from "~/utils/generate-labels";
 import {
   assertBootableImage,
-  getBaseImageLabels,
   getImageVersions,
-} from "~/utils/base-image-labels";
-import { generateLabels } from "~/utils/generate-labels";
+  inspectImage,
+} from "~/utils/image-inspect";
 import variants from "../../variants/variants";
 
 const osProjectName = "circle-os";
@@ -29,9 +29,9 @@ export async function generateContainerfile(args: {
 
   const outputLabels = generateLabels(variant);
 
-  const baseImageLabels = await getBaseImageLabels(variant.baseImage);
-  await assertBootableImage(variant.baseImage, baseImageLabels);
-  const versions = await getImageVersions(variant.baseImage, baseImageLabels);
+  const baseImageInspect = await inspectImage(variant.baseImage);
+  await assertBootableImage(baseImageInspect);
+  const versions = await getImageVersions(baseImageInspect);
 
   // unique per image so main + nvidia builds in the same workspace don't collide
   const chunkahOut = args.nvidia
