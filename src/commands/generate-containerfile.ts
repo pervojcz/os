@@ -123,7 +123,7 @@ RUN bootc container lint
 function getChunkahPart(
   outDir: string,
   labels: Record<string, string> = {},
-  maxLayers = 128,
+  maxLayers = 256,
 ) {
   const labelArgs = Object.entries(labels)
     .map(([key, value]) => "--label " + [key, JSON.stringify(value)].join("="))

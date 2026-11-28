@@ -19,7 +19,7 @@ const circleVariant = defineVariant({
   },
   baseImage: "ghcr.io/ublue-os/silverblue-main:latest",
   nvidia: true,
-  maxLayers: 256,
+  maxLayers: 256 * 1.75,
   builder: async () => {
     await runSharedScriptsGraphical();
 
