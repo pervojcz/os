@@ -49,17 +49,15 @@ containerfileParser.add_argument("variant", {
 
 containerfileParser.add_argument("-r", "--image-registry", {
   help: "the image registry to use for the generated containerfile",
-  nargs: "?",
 });
 
 containerfileParser.add_argument("-d", "--image-digest", {
   help: "the digest of the built image to base nvidia version of",
-  nargs: "?",
 });
 
 containerfileParser.add_argument("-i", "--base-image-inspect", {
-  help: "the `skopeo inspect` output for the base image",
-  nargs: "?",
+  help: "the `podman inspect` output for the base image",
+  required: true,
 });
 
 const args = parser.parse_args();

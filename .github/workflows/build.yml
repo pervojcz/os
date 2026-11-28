@@ -129,7 +129,7 @@ jobs:
         id: containerfile-main
         run: |
           containerfile_path="Containerfile.${{ matrix.variant }}"
-          dist/osbuilder generate-containerfile ${{ matrix.variant }} -r ${{ env.IMAGE_REGISTRY }} > "$containerfile_path"
+          dist/osbuilder generate-containerfile ${{ matrix.variant }} -i "${{ steps.pull.outputs.inspect }}" -r ${{ env.IMAGE_REGISTRY }} > "$containerfile_path"
           echo "containerfile=$containerfile_path" >> $GITHUB_OUTPUT
 
       - name: Generate main image tags
@@ -173,7 +173,7 @@ jobs:
           DIGEST: ${{ steps.build-main.outputs.digest }}
         run: |
           containerfile_path="Containerfile.${{ matrix.variant }}-nvidia"
-          dist/osbuilder -n generate-containerfile ${{ matrix.variant }} -r ${{ env.IMAGE_REGISTRY }} -d ${{ env.DIGEST }} > "$containerfile_path"
+          dist/osbuilder -n generate-containerfile ${{ matrix.variant }} -i "${{ steps.pull.outputs.inspect }}" -r ${{ env.IMAGE_REGISTRY }} -d ${{ env.DIGEST }} > "$containerfile_path"
           echo "containerfile=$containerfile_path" >> $GITHUB_OUTPUT
 
       - name: Generate tags for image with NVIDIA drivers

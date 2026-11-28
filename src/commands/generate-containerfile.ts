@@ -2,6 +2,7 @@ import type { VariantConfig } from "~/define-variant";
 import { generateLabels } from "~/utils/generate-labels";
 import {
   assertBootableImage,
+  getFirstInspectEntry,
   getImageVersions,
   inspectImage,
 } from "~/utils/image-inspect";
@@ -30,9 +31,8 @@ export async function generateContainerfile(args: {
 
   const outputLabels = generateLabels(variant);
 
-  const baseImageInspect = await inspectImage(
-    variant.baseImage,
-    args.base_image_inspect,
+  const baseImageInspect = getFirstInspectEntry(
+    await inspectImage(variant.baseImage, args.base_image_inspect),
   );
   await assertBootableImage(baseImageInspect);
   const versions = await getImageVersions(baseImageInspect);
