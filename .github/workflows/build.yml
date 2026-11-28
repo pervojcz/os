@@ -101,12 +101,12 @@ jobs:
 
       - name: Pull and inspect base image
         id: pull
+        shell: bash
         run: |
           base_image=$(dist/osbuilder get-base-image ${{ matrix.variant }})
           podman pull "$base_image"
-          inspect=$(podman inspect "$base_image" | jq -r 'tostring')
-          echo "base_image=$base_image" >> $GITHUB_OUTPUT
-          echo "inspect=$inspect" >> $GITHUB_OUTPUT
+          inspect=$(podman image inspect "$base_image" | jq -c .)
+          printf 'inspect=%s\n' "$inspect" >> "$GITHUB_OUTPUT"
 
       - name: Generate base image tags
         id: tags
@@ -127,10 +127,11 @@ jobs:
 
       - name: Generate main image Containerfile
         id: containerfile-main
+        env:
+          BASE_IMAGE_INSPECT: ${{ steps.pull.outputs.inspect }}
         run: |
           containerfile_path="Containerfile.${{ matrix.variant }}"
-          inspect=$(printf "%q" "${{ steps.pull.outputs.inspect }}")
-          dist/osbuilder generate-containerfile ${{ matrix.variant }} -i "$inspect" -r ${{ env.IMAGE_REGISTRY }} > "$containerfile_path"
+          dist/osbuilder generate-containerfile ${{ matrix.variant }} -i "$BASE_IMAGE_INSPECT" -r "$IMAGE_REGISTRY" > "$containerfile_path"
           echo "containerfile=$containerfile_path" >> $GITHUB_OUTPUT
 
       - name: Generate main image tags
@@ -165,17 +166,17 @@ jobs:
           DIGEST: ${{ steps.push-main.outputs.digest }}
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
         run: |
-          cosign sign -y --recursive --key env://COSIGN_PRIVATE_KEY "${{ env.IMAGE_PATH }}@${DIGEST}"
+          cosign sign -y --recursive --key env://COSIGN_PRIVATE_KEY "${IMAGE_PATH}@${DIGEST}"
 
       - name: Generate Containerfile for image with NVIDIA drivers
         if: ${{ contains(fromJson(needs.prepare.outputs.nvidiaVariants), matrix.variant) }}
         id: containerfile-nvidia
         env:
+          BASE_IMAGE_INSPECT: ${{ steps.pull.outputs.inspect }}
           DIGEST: ${{ steps.build-main.outputs.digest }}
         run: |
           containerfile_path="Containerfile.${{ matrix.variant }}-nvidia"
-          inspect=$(printf "%q" "${{ steps.pull.outputs.inspect }}")
-          dist/osbuilder -n generate-containerfile ${{ matrix.variant }} -i "$inspect" -r ${{ env.IMAGE_REGISTRY }} -d ${{ env.DIGEST }} > "$containerfile_path"
+          dist/osbuilder -n generate-containerfile ${{ matrix.variant }} -i "$BASE_IMAGE_INSPECT" -r "$IMAGE_REGISTRY" -d "$DIGEST" > "$containerfile_path"
           echo "containerfile=$containerfile_path" >> $GITHUB_OUTPUT
 
       - name: Generate tags for image with NVIDIA drivers
@@ -213,4 +214,4 @@ jobs:
           DIGEST: ${{ steps.push-nvidia.outputs.digest }}
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
         run: |
-          cosign sign -y --recursive --key env://COSIGN_PRIVATE_KEY "${{ env.IMAGE_PATH }}@${DIGEST}"
+          cosign sign -y --recursive --key env://COSIGN_PRIVATE_KEY "${IMAGE_PATH}@${DIGEST}"
