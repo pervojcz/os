@@ -20,6 +20,17 @@ export async function createGnomeOverrides() {
     },
   );
 
-  // remove GNOME Software plugin for Fedora upgrades
-  await $`rm /usr/lib64/gnome-software/plugins-*/libgs_plugin_fedora-pkgdb-collections.so`;
+  await removeGnomeSoftwarePlugins(
+    "fedora-pkgdb-collections", // Fedora upgrades
+    "dkms", // local kernel-module key enrollment flow
+  );
+}
+
+function removeGnomeSoftwarePlugins(...plugins: string[]) {
+  return Promise.all(
+    plugins.map(async (plugin) => {
+      const pluginFile = `libgs_plugin_${plugin}.so`;
+      return await $`rm -f /usr/lib64/gnome-software/plugins-*/${pluginFile}`;
+    }),
+  );
 }
