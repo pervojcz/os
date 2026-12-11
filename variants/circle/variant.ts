@@ -1,6 +1,7 @@
 import { defineVariant } from "~/define-variant";
 import runSharedScriptsGraphical from "../_shared/graphical";
 import { setupBitwardenPolkitPolicy } from "./scripts/bitwarden";
+import { installDiscord } from "./scripts/discord";
 import { installFonts } from "./scripts/fonts";
 import { installGhostty } from "./scripts/ghostty";
 import { createGnomeOverrides } from "./scripts/gnome-overrides";
@@ -38,6 +39,8 @@ const circleVariant = defineVariant({
 
     await setupBitwardenPolkitPolicy();
     await installVicinae();
+
+    await installDiscord();
   },
 });
 
