@@ -5,6 +5,7 @@ import { installDiscord } from "./scripts/discord";
 import { installFonts } from "./scripts/fonts";
 import { installGhostty } from "./scripts/ghostty";
 import { createGnomeOverrides } from "./scripts/gnome-overrides";
+import { installHyprland } from "./scripts/hyprland";
 import { installLenovoLegionLinux } from "./scripts/lenovo-legion-linux";
 import { installLogiops } from "./scripts/logiops";
 import { installPrinterDrivers } from "./scripts/printer";
@@ -22,6 +23,8 @@ const circleVariant = defineVariant({
   nvidia: true,
   maxLayers: 256 * 1.75,
   builder: async () => {
+    await installHyprland();
+
     await runSharedScriptsGraphical();
 
     await installVirtualizationPackages();
