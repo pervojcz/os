@@ -18,5 +18,5 @@ export async function installHyprland() {
     "kitty", // temporary
   );
 
-  await $`echo "org.freedesktop.impl.portal.Secret=oo7-portal;gnome-keyring;" >> /usr/share/xdg-desktop-portal/hyprland-portals.conf`;
+  await $`echo -e "\norg.freedesktop.impl.portal.Secret=oo7-portal;gnome-keyring;" >> /usr/share/xdg-desktop-portal/hyprland-portals.conf`;
 }
