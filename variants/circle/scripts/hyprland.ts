@@ -43,5 +43,5 @@ exec /usr/bin/start-hyprland
   await writeFile(scriptPath, script, "utf-8");
   await $`chmod +x ${scriptPath}`;
 
-  await $`sed -i "s/${scriptPathOriginal.replace("/", "\\/")}/${scriptPath.replace("/", "\\/")}/" /usr/share/wayland-sessions/hyprland.desktop`;
+  await $`sed -i "s/${scriptPathOriginal.replaceAll("/", "\\/")}/${scriptPath.replaceAll("/", "\\/")}/g" /usr/share/wayland-sessions/hyprland.desktop`;
 }
