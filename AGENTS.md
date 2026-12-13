@@ -170,6 +170,10 @@ path, and `/etc/containers/registries.d/circle-os.yaml`.
 
 ### Variant Patterns
 
+- On Circle's Fedora 45 base, the oo7 Secret portal backend requires
+  `oo7-daemon.service` at graphical-session startup so GDM's PAM helper can
+  hand off the login password in Hyprland.
+
 - Define variants with `createVariant(metadata, async (ctx) => { ... })`.
 - Keep metadata complete: `baseImageName`, `baseImageVersion`, `baseDirectory`, `imageTitle`.
 - Use optional `imageDescription` when available.
