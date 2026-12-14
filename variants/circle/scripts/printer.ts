@@ -1,4 +1,5 @@
 import { $ } from "bun";
+import { exists, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import tools from "~/tools";
 
@@ -35,4 +36,10 @@ export async function installPrinterDrivers() {
   // the vendor RPM has no digest or signature, so DNF/rpm-ostree and plain
   // rpm install reject it unless both checks are skipped
   await $`rpm --install --nodigest --nosignature ${scannerDriverRpm}`;
+
+  // disable legacy tray utility requiring GTK 2
+  const autostart = "/etc/xdg/autostart/okimfp-assistant-applet.desktop";
+  if (await exists(autostart)) {
+    await writeFile(autostart, "[Desktop Entry]\nHidden=true\n");
+  }
 }
