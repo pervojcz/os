@@ -176,6 +176,9 @@ path, and `/etc/containers/registries.d/circle-os.yaml`.
 - Attach `xdg-desktop-autostart.target` to `hyprland-session.target`. Generated
   autostart services run after `graphical-session.target`, so attaching the
   autostart target there creates an ordering cycle.
+- Leave IBus off in Hyprland by default. It can cause native Wayland apps to
+  delete selected text on refocus. The image skips D-Bus activation of
+  `ibus-portal.service` in Hyprland because the portal requires the daemon.
 
 - Define variants with `createVariant(metadata, async (ctx) => { ... })`.
 - Keep metadata complete: `baseImageName`, `baseImageVersion`, `baseDirectory`, `imageTitle`.
