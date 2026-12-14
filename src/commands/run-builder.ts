@@ -24,5 +24,5 @@ async function installNvidiaDrivers(variant: VariantConfig) {
   }
 
   console.info(`Installing NVIDIA drivers for variant ${variant.name}...`);
-  tools.ublue.installNvidiaDrivers();
+  await tools.ublue.installNvidiaDrivers();
 }
