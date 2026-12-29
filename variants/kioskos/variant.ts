@@ -10,7 +10,7 @@ const kioskOsVariant = defineVariant({
     description: "Custom Kiosk OS image based on Fedora IoT",
   },
   baseImage: "quay.io/fedora/fedora-iot:latest",
-  architectures: ["aarch64"],
+  architectures: ["x86_64", "aarch64"],
   builder: async () => {
     await installPlymouth();
     await runSharedScriptsServer();
