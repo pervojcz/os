@@ -19,8 +19,13 @@ const subparsers = parser.add_subparsers({
   required: true,
 });
 
-subparsers.add_parser("list-variants", {
+const listVariantsParser = subparsers.add_parser("list-variants", {
   help: "list all available variants",
+});
+
+listVariantsParser.add_argument("--matrix", {
+  help: "list build targets by variant and architecture",
+  action: "store_true",
 });
 
 const getBaseImageParser = subparsers.add_parser("get-base-image", {

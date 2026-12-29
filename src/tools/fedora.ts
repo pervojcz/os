@@ -6,7 +6,7 @@ type Architecture = {
   nodejs: string;
 };
 
-const architectures: Record<string, Architecture> = {
+const architectures = {
   x86_64: {
     kernel: "x86_64",
     debian: "amd64",
@@ -17,7 +17,9 @@ const architectures: Record<string, Architecture> = {
     debian: "arm64",
     nodejs: "arm64",
   },
-};
+} satisfies Record<string, Architecture>;
+
+export type FedoraArchitecture = keyof typeof architectures;
 
 type FedoraInfo = {
   kernelRelease: string;
@@ -38,7 +40,10 @@ export async function getFedoraInfo() {
   const architectureName = kernelReleaseParts.pop()!;
   const fedoraVersion = kernelReleaseParts.pop()!.replace("fc", "");
 
-  const architecture = architectures[architectureName]!;
+  const architecture = architectures[architectureName as FedoraArchitecture];
+  if (!architecture) {
+    throw new Error(`Unsupported Fedora architecture: ${architectureName}`);
+  }
 
   fedoraInfoCache = {
     kernelRelease,

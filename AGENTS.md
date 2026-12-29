@@ -38,7 +38,7 @@ Guidance for coding agents working in this repository.
 
 - Install dependencies: `bun install`
 - Confirm runtime: `bun --version`
-- Quick sanity check: `bun script/list-variants.ts`
+- Quick sanity check: `bun src/main.ts list-variants --matrix`
 
 ## Build, Lint, and Test Commands
 
@@ -46,7 +46,7 @@ This repository uses direct Bun/TS commands (not package scripts).
 
 ### Build Commands
 
-- List variants: `bun script/list-variants.ts`
+- List variants: `bun src/main.ts list-variants` (add `--matrix` for CI targets)
 - Resolve base image metadata: `bun script/get-base-image.ts <variant>`
 - Generate Containerfile for CI: `bun script/generate-containerfile.ts <variant>`
 - Run variant logic directly: `bun src/start-script.ts <variant>`
@@ -73,7 +73,11 @@ This repository uses direct Bun/TS commands (not package scripts).
 ## CI Behavior Summary
 
 - `build.yml`
-  - computes variant matrix via `osbuilder list-variants` (and `-n` for NVIDIA variants)
+  - `bun src/main.ts list-variants --matrix` emits one job per variant and
+    architecture. Compile `osbuilder` on each native runner: it also runs inside the image.
+  - Multi-architecture builds push untagged platform images by digest. `publish-index`
+    combines the run's digests into one OCI index per variant, applies the shared
+    tags, and signs recursively on non-PR builds. NVIDIA builds are x86_64-only.
   - generates Containerfile via `osbuilder generate-containerfile`, then builds with **buildah** (not Docker Buildx) because the final stage uses chunkah’s `FROM oci:out`
   - buildah must use `--skip-unused-stages=false` and `--build-arg CHUNKAH_CONFIG_STR` (from `podman inspect` of the builder base) so bootc labels survive rechunking
   - publish inspect JSON as a compact step output for Buildah's line-based input.
@@ -180,11 +184,8 @@ path, and `/etc/containers/registries.d/circle-os.yaml`.
   delete selected text on refocus. The image skips D-Bus activation of
   `ibus-portal.service` in Hyprland because the portal requires the daemon.
 
-- Define variants with `createVariant(metadata, async (ctx) => { ... })`.
-- Keep metadata complete: `baseImageName`, `baseImageVersion`, `baseDirectory`, `imageTitle`.
-- Use optional `imageDescription` when available.
-- Reuse context helpers (`ctx.installPackages`, `ctx.copyFiles`, etc.).
-- Prefer `extend(...)` over duplicating variant logic.
+- Define variants with `defineVariant({ name, baseImage, metadata, builder })`.
+- Set `architectures: ["x86_64", "aarch64"]` to build both; the default is x86_64 only.
 
 ### Shell / Containerfile Conventions
 
@@ -197,7 +198,7 @@ path, and `/etc/containers/registries.d/circle-os.yaml`.
 
 - `bun install` (if deps or lockfile changed)
 - `bunx tsc --noEmit` (for TS changes)
-- `bun script/list-variants.ts` (variant discovery changes)
+- `bun src/main.ts list-variants --matrix` (variant discovery changes)
 - `bun script/get-base-image.ts <variant>` (variant metadata changes)
 - `bun script/generate-containerfile.ts <variant>` (build-path changes)
 

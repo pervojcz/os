@@ -15,7 +15,6 @@ on:
   workflow_dispatch:
 
 env:
-  IMAGE_PREFIX: "${{ github.event.repository.name }}"
   IMAGE_REGISTRY: "ghcr.io/${{ github.repository_owner }}"
   GH_REPO: "${{ github.repository }}"
   GH_REF_TYPE: "${{ github.ref_type }}"
@@ -24,11 +23,12 @@ env:
 
 jobs:
   prepare:
-    name: Compile script and get list of variants
+    name: Prepare build matrix
     runs-on: blacksmith-4vcpu-ubuntu-2404
     outputs:
-      variants: ${{ steps.json.outputs.variants }}
-      nvidiaVariants: ${{ steps.json.outputs.nvidiaVariants }}
+      targets: ${{ steps.json.outputs.targets }}
+      indexes: ${{ steps.json.outputs.indexes }}
+      tags: ${{ steps.tags.outputs.tags }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -39,28 +39,29 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Compile script
-        run: bun run build
-
-      - name: Upload script artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: osbuilder
-          path: dist
-          retention-days: 1
-
-      - name: Get list of variants
+      - name: Get build targets
         id: json
         run: |
-          output=$(dist/osbuilder list-variants)
-          echo "variants=$output" >> $GITHUB_OUTPUT
+          targets=$(bun src/main.ts list-variants --matrix)
+          indexes=$(jq -c 'map(select(.multiArch)) | group_by(.variant) |
+            map({variant: .[0].variant, architectures: (map(.architecture) | join(" "))})' <<< "$targets")
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+          echo "indexes=$indexes" >> "$GITHUB_OUTPUT"
 
-          output=$(dist/osbuilder -n list-variants)
-          echo "nvidiaVariants=$output" >> $GITHUB_OUTPUT
+      - name: Generate shared image tags
+        id: tags
+        run: |
+          tags="latest"
+          if [[ -n "$GH_PR" ]]; then
+            tags="pr-$GH_PR"
+          elif [[ "$GH_REF_TYPE" == "tag" ]]; then
+            tags="latest $GH_REF_NAME"
+          fi
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
 
   build:
-    name: Build and push image
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    name: Build and push ${{ matrix.variant }} (${{ matrix.architecture }})
+    runs-on: ${{ matrix.architecture == 'aarch64' && 'blacksmith-4vcpu-ubuntu-2404-arm' || 'blacksmith-4vcpu-ubuntu-2404' }}
 
     permissions:
       contents: read
@@ -69,24 +70,28 @@ jobs:
 
     needs: prepare
     strategy:
+      fail-fast: false
       matrix:
-        variant: ${{ fromJson(needs.prepare.outputs.variants) }}
+        include: ${{ fromJson(needs.prepare.outputs.targets) }}
+    env:
+      IMAGE_PATH: "ghcr.io/${{ github.repository }}-${{ matrix.variant }}"
+      BASE_TAGS: ${{ needs.prepare.outputs.tags }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Download script artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: osbuilder
-          path: dist
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
 
-      - name: Make script executable
-        run: chmod +x dist/osbuilder
+      - name: Compile osbuilder for the native architecture
+        run: |
+          test "$(uname -m)" = "${{ matrix.architecture }}"
+          bun install
+          bun run build
 
       - name: Install Cosign
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (!matrix.multiArch || matrix.nvidia)
         uses: sigstore/cosign-installer@v3
         with:
           # Pin for bootc / containers-image sigstore attachment compatibility
@@ -108,22 +113,12 @@ jobs:
           inspect=$(podman image inspect "$base_image" | jq -c .)
           printf 'inspect=%s\n' "$inspect" >> "$GITHUB_OUTPUT"
 
-      - name: Generate base image tags
+      - name: Generate local image tags
         id: tags
         run: |
-          tags=""
-
-          if [[ -z "${{ env.GH_PR }}" ]]; then
-            tags="${tags}\nlatest"
-          else
-            tags="${tags}\npr-${{ env.GH_PR }}"
-          fi
-
-          if [[ "${{ env.GH_REF_TYPE }}" == "tag" ]]; then
-            tags="${tags}\n${{ env.GH_REF_NAME }}"
-          fi
-
-          echo "tags=$tags" >> $GITHUB_OUTPUT
+          read -ra tags <<< "$BASE_TAGS"
+          echo "main=${tags[*]/#/$IMAGE_PATH:}" >> "$GITHUB_OUTPUT"
+          echo "nvidia=${tags[*]/#/$IMAGE_PATH-nvidia:}" >> "$GITHUB_OUTPUT"
 
       - name: Generate main image Containerfile
         id: containerfile-main
@@ -134,84 +129,148 @@ jobs:
           dist/osbuilder generate-containerfile ${{ matrix.variant }} -i "$BASE_IMAGE_INSPECT" -r "$IMAGE_REGISTRY" > "$containerfile_path"
           echo "containerfile=$containerfile_path" >> $GITHUB_OUTPUT
 
-      - name: Generate main image tags
-        id: tags-main
-        env:
-          IMAGE_PATH: "${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_PREFIX }}-${{ matrix.variant }}"
-          BASE_TAGS: ${{ steps.tags.outputs.tags }}
-        run: |
-          tags=$(echo -e "$BASE_TAGS" | awk -v prefix="$IMAGE_PATH:" 'NF {print prefix $0}' | tr "\n" " ")
-          echo "tags=$tags" >> $GITHUB_OUTPUT
-
       - name: Build main image
-        id: build-main
         uses: redhat-actions/buildah-build@v3
         with:
           context: .
           containerfiles: ${{ steps.containerfile-main.outputs.containerfile }}
-          tags: ${{ steps.tags-main.outputs.tags }}
+          tags: ${{ steps.tags.outputs.main }}
           extra-args: --skip-unused-stages=false
           build-args: CHUNKAH_CONFIG_STR=${{ steps.pull.outputs.inspect }}
 
-      - name: Push main image
+      - name: Push single-platform image
+        if: ${{ !matrix.multiArch }}
         id: push-main
         uses: redhat-actions/push-to-registry@v3
         with:
-          tags: ${{ steps.tags-main.outputs.tags }}
+          tags: ${{ steps.tags.outputs.main }}
+
+      - name: Push platform image by digest without moving any tags
+        if: matrix.multiArch
+        id: push-platform
+        env:
+          ARCH: ${{ matrix.architecture }}
+        run: |
+          podman push --format oci --digestfile "$ARCH" \
+            "$IMAGE_PATH:${BASE_TAGS%% *}" "docker://$IMAGE_PATH@@unknown-digest@@"
+          echo "digest=$(<"$ARCH")" >> "$GITHUB_OUTPUT"
+
+      - name: Save platform digest for the index
+        if: matrix.multiArch
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.variant }}-digest-${{ matrix.architecture }}
+          path: ${{ matrix.architecture }}
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
 
       - name: Sign main image
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && !matrix.multiArch
         env:
-          IMAGE_PATH: "${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_PREFIX }}-${{ matrix.variant }}"
           DIGEST: ${{ steps.push-main.outputs.digest }}
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
         run: |
           cosign sign -y --recursive --key env://COSIGN_PRIVATE_KEY "${IMAGE_PATH}@${DIGEST}"
 
       - name: Generate Containerfile for image with NVIDIA drivers
-        if: ${{ contains(fromJson(needs.prepare.outputs.nvidiaVariants), matrix.variant) }}
+        if: matrix.nvidia
         id: containerfile-nvidia
         env:
           BASE_IMAGE_INSPECT: ${{ steps.pull.outputs.inspect }}
-          DIGEST: ${{ steps.build-main.outputs.digest }}
+          DIGEST: ${{ steps.push-main.outputs.digest || steps.push-platform.outputs.digest }}
         run: |
           containerfile_path="Containerfile.${{ matrix.variant }}-nvidia"
           dist/osbuilder -n generate-containerfile ${{ matrix.variant }} -i "$BASE_IMAGE_INSPECT" -r "$IMAGE_REGISTRY" -d "$DIGEST" > "$containerfile_path"
           echo "containerfile=$containerfile_path" >> $GITHUB_OUTPUT
 
-      - name: Generate tags for image with NVIDIA drivers
-        if: ${{ contains(fromJson(needs.prepare.outputs.nvidiaVariants), matrix.variant) }}
-        id: tags-nvidia
-        env:
-          IMAGE_PATH: "${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_PREFIX }}-${{ matrix.variant }}-nvidia"
-          BASE_TAGS: ${{ steps.tags.outputs.tags }}
-        run: |
-          tags=$(echo -e "$BASE_TAGS" | awk -v prefix="$IMAGE_PATH:" 'NF {print prefix $0}' | tr "\n" " ")
-          echo "tags=$tags" >> $GITHUB_OUTPUT
-
       - name: Build image with NVIDIA drivers
-        if: ${{ contains(fromJson(needs.prepare.outputs.nvidiaVariants), matrix.variant) }}
+        if: matrix.nvidia
         id: build-nvidia
         uses: redhat-actions/buildah-build@v3
         with:
           context: .
           containerfiles: ${{ steps.containerfile-nvidia.outputs.containerfile }}
-          tags: ${{ steps.tags-nvidia.outputs.tags }}
+          tags: ${{ steps.tags.outputs.nvidia }}
           extra-args: --skip-unused-stages=false
           build-args: CHUNKAH_CONFIG_STR=${{ steps.pull.outputs.inspect }}
 
       - name: Push image with NVIDIA drivers
-        if: ${{ contains(fromJson(needs.prepare.outputs.nvidiaVariants), matrix.variant) }}
+        if: matrix.nvidia
         id: push-nvidia
         uses: redhat-actions/push-to-registry@v3
         with:
-          tags: ${{ steps.tags-nvidia.outputs.tags }}
+          tags: ${{ steps.tags.outputs.nvidia }}
 
       - name: Sign image with NVIDIA drivers
-        if: ${{ github.event_name != 'pull_request' && contains(fromJson(needs.prepare.outputs.nvidiaVariants), matrix.variant) }}
+        if: github.event_name != 'pull_request' && matrix.nvidia
         env:
-          IMAGE_PATH: "${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_PREFIX }}-${{ matrix.variant }}-nvidia"
           DIGEST: ${{ steps.push-nvidia.outputs.digest }}
+          COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
+        run: |
+          cosign sign -y --recursive --key env://COSIGN_PRIVATE_KEY "${IMAGE_PATH}-nvidia@${DIGEST}"
+
+  publish-index:
+    name: Publish multi-architecture index (${{ matrix.variant }})
+    needs: [prepare, build]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.indexes != '[]' }}
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.prepare.outputs.indexes) }}
+    env:
+      IMAGE_PATH: "ghcr.io/${{ github.repository }}-${{ matrix.variant }}"
+    steps:
+      - name: Download platform digests from this run
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ${{ matrix.variant }}-digest-*
+          merge-multiple: true
+          path: digests
+
+      - name: Log in to container registry
+        uses: redhat-actions/podman-login@v2
+        with:
+          registry: ${{ env.IMAGE_REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Install Cosign
+        if: github.event_name != 'pull_request'
+        uses: sigstore/cosign-installer@v3
+        with:
+          cosign-release: v2.6.3
+
+      - name: Publish shared tags only after all platforms are present
+        id: index
+        env:
+          ARCHITECTURES: ${{ matrix.architectures }}
+          BASE_TAGS: ${{ needs.prepare.outputs.tags }}
+        run: |
+          set -euo pipefail
+          podman manifest create localhost/index
+          read -ra architectures <<< "$ARCHITECTURES"
+          for arch in "${architectures[@]}"; do
+            digest=$(<"digests/$arch")
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            podman manifest add localhost/index "docker://$IMAGE_PATH@$digest"
+          done
+          read -ra tags <<< "$BASE_TAGS"
+          for tag in "${tags[@]}"; do
+            podman manifest push --all=false --format oci --digestfile index-digest \
+              localhost/index "docker://$IMAGE_PATH:$tag"
+          done
+          echo "digest=$(<index-digest)" >> "$GITHUB_OUTPUT"
+
+      - name: Sign the index and its platform images
+        if: github.event_name != 'pull_request'
+        env:
+          DIGEST: ${{ steps.index.outputs.digest }}
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
         run: |
           cosign sign -y --recursive --key env://COSIGN_PRIVATE_KEY "${IMAGE_PATH}@${DIGEST}"

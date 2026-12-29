@@ -35,4 +35,18 @@ export default class VariantsMap {
       .filter((variant) => (nvidiaOnly ? variant.nvidia : true))
       .map((variant) => variant.name);
   }
+
+  buildMatrix(nvidiaOnly = false) {
+    return Object.values(this.variants).flatMap((variant) => {
+      const architectures = new Set(
+        variant.architectures ?? (["x86_64"] as const),
+      );
+      return Array.from(architectures, (architecture) => ({
+        variant: variant.name,
+        architecture,
+        multiArch: architectures.size > 1,
+        nvidia: architecture == "x86_64" && !!variant.nvidia,
+      })).filter((target) => (nvidiaOnly ? target.nvidia : true));
+    });
+  }
 }
