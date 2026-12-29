@@ -40,17 +40,6 @@ new App().run([]);
   );
   await $`chmod +x ${defaultScriptPath}`;
 
-  // https://github.com/graysky2/kodi-standalone-service/blob/master/x86/init/tmpfiles.conf
-  await writeFile(
-    "/usr/lib/tmpfiles.d/cage.conf",
-    `
-# Type Path Mode User Group Age Argument
-d /var/lib/cage 0750 cage cage - -
-Z /var/lib/cage - cage cage - -
-`.trim(),
-  );
-  await $`systemd-tmpfiles --create`;
-
   // https://github.com/graysky2/kodi-standalone-service/blob/master/x86/init/sysusers.conf
   await writeFile(
     "/usr/lib/sysusers.d/cage.conf",
@@ -62,6 +51,17 @@ Z /var/lib/cage - cage cage - -
     `.trim(),
   );
   await $`systemd-sysusers`;
+
+  // https://github.com/graysky2/kodi-standalone-service/blob/master/x86/init/tmpfiles.conf
+  await writeFile(
+    "/usr/lib/tmpfiles.d/cage.conf",
+    `
+# Type Path Mode User Group Age Argument
+d /var/lib/cage 0750 cage cage - -
+Z /var/lib/cage - cage cage - -
+`.trim(),
+  );
+  await $`systemd-tmpfiles --create`;
 
   // https://github.com/cage-kiosk/cage/wiki/Starting-Cage-on-boot-with-systemd
   await writeFile(
