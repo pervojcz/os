@@ -14,7 +14,7 @@ export async function configureDefaultPartitions() {
     config.image_types["iot-raw-xz"].partition_table.aarch64;
 
   delete partition_table.uuid;
-  partition_table.size = "6 GiB";
+  partition_table.size = "8 GiB";
 
   const partitions: any[] = partition_table.partitions;
   delete partition_table.partitions;
