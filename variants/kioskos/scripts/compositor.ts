@@ -3,40 +3,16 @@ import { writeFile } from "node:fs/promises";
 import tools from "~/tools";
 
 export async function setupCompositor() {
-  await tools.packages.installPackages("cage", "gtk4", "gjs");
+  await tools.packages.installPackages("cage", "vulkan-tools");
 
   const defaultScriptPath = "/usr/bin/kiosk-launcher";
   await writeFile(
     defaultScriptPath,
     `
-    #!/usr/bin/env gjs
-
-import GObject from "gi://GObject";
-import Gtk from "gi://Gtk?version=4.0";
-
-class App extends Gtk.Application {
-  static {
-    GObject.registerClass(this);
-  }
-
-  constructor() {
-    super({ "application-id": "org.example.kioskapp" });
-  }
-
-  vfunc_activate() {
-    const window = new Gtk.ApplicationWindow({ application: this });
-    window.decorated = false;
-    window.fullscreened = true;
-
-    const label = new Gtk.Label({ label: "Hello World!" });
-    window.child = label;
-
-    window.present();
-  }
-}
-
-new App().run([]);
-`.trim(),
+    #!/bin/sh
+    exec /usr/bin/vkcube --wsi wayland
+    `.trim(),
+    "utf-8",
   );
   await $`chmod +x ${defaultScriptPath}`;
 

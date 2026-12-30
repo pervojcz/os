@@ -186,6 +186,9 @@ path, and `/etc/containers/registries.d/circle-os.yaml`.
 
 - Define variants with `defineVariant({ name, baseImage, metadata, builder })`.
 - Set `architectures: ["x86_64", "aarch64"]` to build both; the default is x86_64 only.
+- Kiosk OS starts Cage with `/usr/bin/kiosk-launcher`. The default launcher runs
+  `vkcube` from `vulkan-tools`. Later stages replace that script to change the
+  kiosk application.
 
 ### Shell / Containerfile Conventions
 
