@@ -1,3 +1,5 @@
+import type { FedoraArchitecture } from "./tools/fedora";
+
 export type VariantConfig = {
   name: string;
   baseImage: string;
@@ -6,6 +8,7 @@ export type VariantConfig = {
     description?: string;
     icon?: string;
   };
+  architectures?: readonly [FedoraArchitecture, ...FedoraArchitecture[]];
   nvidia?: boolean;
   maxLayers?: number;
 };
