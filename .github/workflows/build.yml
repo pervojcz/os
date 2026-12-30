@@ -24,7 +24,7 @@ env:
 jobs:
   prepare:
     name: Prepare build matrix
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     outputs:
       targets: ${{ steps.json.outputs.targets }}
       indexes: ${{ steps.json.outputs.indexes }}
@@ -61,7 +61,7 @@ jobs:
 
   build:
     name: Build and push ${{ matrix.variant }} (${{ matrix.architecture }})
-    runs-on: ${{ matrix.architecture == 'aarch64' && 'blacksmith-4vcpu-ubuntu-2404-arm' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ matrix.architecture == 'aarch64' && 'blacksmith-4vcpu-ubuntu-2604-arm' || 'blacksmith-4vcpu-ubuntu-2604' }}
 
     permissions:
       contents: read
@@ -214,7 +214,7 @@ jobs:
     name: Publish multi-architecture index (${{ matrix.variant }})
     needs: [prepare, build]
     if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.indexes != '[]' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     permissions:
       contents: read
       packages: write
