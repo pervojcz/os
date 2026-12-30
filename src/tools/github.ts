@@ -108,9 +108,9 @@ export async function getReleaseAssets(
   version: "latest" | number | `tags/${string}` = "latest",
 ) {
   const url = `https://api.github.com/repos/${repo}/releases/${version}`;
-  const res = await fetchGitHubRes<ApiReleaseAsset[]>(url);
+  const res = await fetchGitHubRes<{ assets: ApiReleaseAsset[] }>(url);
   if (!res.ok) throw new Error(res.error.message);
-  return res.data.map(convertApiReleaseAsset);
+  return res.data.assets.map(convertApiReleaseAsset);
 }
 
 export async function getFileObject(
