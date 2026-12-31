@@ -135,7 +135,7 @@ jobs:
           context: .
           containerfiles: ${{ steps.containerfile-main.outputs.containerfile }}
           tags: ${{ steps.tags.outputs.main }}
-          extra-args: --skip-unused-stages=false
+          extra-args: --skip-unused-stages=false -v ${{ github.workspace }}:/run/src --security-opt label=disable
           build-args: CHUNKAH_CONFIG_STR=${{ steps.pull.outputs.inspect }}
 
       - name: Push single-platform image
@@ -192,7 +192,7 @@ jobs:
           context: .
           containerfiles: ${{ steps.containerfile-nvidia.outputs.containerfile }}
           tags: ${{ steps.tags.outputs.nvidia }}
-          extra-args: --skip-unused-stages=false
+          extra-args: --skip-unused-stages=false -v ${{ github.workspace }}:/run/src --security-opt label=disable
           build-args: CHUNKAH_CONFIG_STR=${{ steps.pull.outputs.inspect }}
 
       - name: Push image with NVIDIA drivers

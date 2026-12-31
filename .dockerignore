@@ -2,3 +2,4 @@
 node_modules/
 Containerfile
 *.code-workspace
+out-*/

@@ -177,5 +177,8 @@ dist
 # Generated Containerfiles for CI builds
 .generated/
 
+# Chunkah OCI output left behind when Buildah bind-mounts the workspace
+out-*/
+
 # Cosign private keys
 cosign.key

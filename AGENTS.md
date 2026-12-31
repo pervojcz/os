@@ -80,6 +80,7 @@ This repository uses direct Bun/TS commands (not package scripts).
     tags, and signs recursively on non-PR builds. NVIDIA builds are x86_64-only.
   - generates Containerfile via `osbuilder generate-containerfile`, then builds with **buildah** (not Docker Buildx) because the final stage uses chunkah’s `FROM oci:out`
   - buildah must use `--skip-unused-stages=false` and `--build-arg CHUNKAH_CONFIG_STR` (from `podman inspect` of the builder base) so bootc labels survive rechunking
+  - Ubuntu 26.04 ships Buildah 1.42.1. Bind-mount writes to the build context are discarded between stages before Buildah 1.44, so CI also passes `-v ${{ github.workspace }}:/run/src --security-opt label=disable` to keep chunkah’s `out-<variant>` OCI layout visible to `FROM oci:`
   - publish inspect JSON as a compact step output for Buildah's line-based input.
     Pass that output to shell steps through `env:` and expand it as a quoted argument.
   - when `IMAGE_REGISTRY` is set, the generated Containerfile installs Cosign trust
